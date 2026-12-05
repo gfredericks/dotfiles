@@ -1,5 +1,7 @@
 (provide 'gfredericks-longrunning)
 
+(require 'gfredericks-base)
+
 ;;
 ;; Advanced workgroups stuff
 ;;
