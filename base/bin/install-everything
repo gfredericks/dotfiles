@@ -116,9 +116,9 @@ do
   then
     BUILDDIR=$BUILDDIRBASE/nodejs
     rm -rf $BUILDDIR && mkdir -p $BUILDDIR && cd $BUILDDIR
-    VERSION=23.7.0
+    VERSION=26.14.0
     wget https://nodejs.org/dist/v${VERSION}/node-v${VERSION}-linux-x64.tar.xz
-    echo "4d9482dc62f9b82279055637f2a92c7e8297d78be8d68e110ac3aae2e56d0ebc  node-v$VERSION-linux-x64.tar.xz" | \
+    echo "9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1  node-v$VERSION-linux-x64.tar.xz" | \
         sha256sum -c
     tar xJf node-v${VERSION}-linux-x64.tar.xz
     rm -f ~/bin/nodejs.bin
