@@ -383,3 +383,6 @@ Otherwise, go to the absolute line number specified by INPUT."
     (forward-line (1- target-line))))
 
 (global-set-key (kbd "M-g M-g") 'gfredericks-goto-line)
+
+;; make GC less likely to interrupt agenda rerenders
+(run-with-idle-timer 30 t #'garbage-collect)
