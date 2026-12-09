@@ -304,13 +304,15 @@
                     :done               (if (contains? DONE-states todo) todo)
                     :raw-header         raw-header
                     :header             header
-                    :agenda-header      (if (contains? properties "DISPLAY_PARENT_HEADER")
-                                          (if-let [ah (last ancestor-headers)]
-                                            (format "%s  ⬤  %s"
-                                                    header
-                                                    (-> ah parse-header :rest remove-tags))
-                                            header)
-                                          header)
+                    :agenda-header      (->> (map vector props-with-ancestors
+                                                          (reverse ancestor-headers))
+                                             (take-while (fn [[props parent-header]]
+                                                           (and parent-header
+                                                                (contains? props "DISPLAY_PARENT_HEADER"))))
+                                             (map (fn [[_ parent-header]]
+                                                    (-> parent-header parse-header :rest remove-tags)))
+                                             (cons header)
+                                             (string/join "  ⬤  "))
                     :ancestor-headers   ancestor-headers
                     :scheduled          (if (:base scheduled)
                                           (or (some-> (get properties "SCHEDULED_TMP_OVERRIDE")

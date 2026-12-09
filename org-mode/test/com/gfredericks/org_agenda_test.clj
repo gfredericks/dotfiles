@@ -486,3 +486,46 @@
     ;; cannot appear together until the budget reaches eight minutes.
     (is (= [[:earlier :two] [:three]] (ids 5 [earlier three two])))
     (is (= [[:earlier :three :two] []] (ids 8 [earlier three two])))))
+
+
+(deftest recursive-display-parent-header-test
+  (let [file (Files/createTempFile "org-agenda-parents-" ".org"
+                                   (make-array java.nio.file.attribute.FileAttribute 0))]
+    (try
+      (spit (str file)
+            (lines
+             "* TODO [#A] Top :example:"
+             "  :PROPERTIES:"
+             "  :DISPLAY_PARENT_HEADER: t"
+             "  :END:"
+             "** TODO Parent :example:"
+             "   :PROPERTIES:"
+             "   :DISPLAY_PARENT_HEADER: t"
+             "   :END:"
+             "*** TODO Child"
+             "    :PROPERTIES:"
+             "    :DISPLAY_PARENT_HEADER: t"
+             "    :END:"
+             "**** TODO Leaf"
+             "     :PROPERTIES:"
+             "     :DISPLAY_PARENT_HEADER: t"
+             "     :END:"
+             "*** TODO Stopper"
+             "**** TODO Stopped child"
+             "     :PROPERTIES:"
+             "     :DISPLAY_PARENT_HEADER: t"
+             "     :END:"
+             "*** TODO No opt-in"))
+      (let [items (->> (oa/all-sections (.toFile file))
+                       (mapcat #(oa/parse-section-for-agenda* % (str file) (LD "2026-01-01"))))
+            headers (into {} (map (juxt :header :agenda-header)) items)]
+        (is (= {"Top" "Top"
+                "Parent" "Parent  ⬤  Top"
+                "Child" "Child  ⬤  Parent  ⬤  Top"
+                "Leaf" "Leaf  ⬤  Child  ⬤  Parent  ⬤  Top"
+                "Stopper" "Stopper"
+                "Stopped child" "Stopped child  ⬤  Stopper"
+                "No opt-in" "No opt-in"}
+               headers)))
+      (finally
+        (Files/delete file)))))
