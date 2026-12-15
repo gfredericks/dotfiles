@@ -367,6 +367,69 @@
       1/2 [:a :b :d]
       2/3 [:a :b :d :e])))
 
+(deftest future-scheduled-completions-do-not-affect-todays-queue
+  (let [file (Files/createTempFile "org-agenda-future-completion-" ".org"
+                                   (make-array java.nio.file.attribute.FileAttribute 0))
+        now (ZonedDateTime/of 2026 10 19 2 0 0 0 oa/CHICAGO)
+        today (LD "2026-10-18")
+        tasks (apply lines
+                     (mapcat (fn [n]
+                               [(str "* TODO Task " n)
+                                "  SCHEDULED: <2026-10-18 Sun>"
+                                "  :PROPERTIES:"
+                                "  :Effort: 0:30"
+                                "  :END:"])
+                             (range 3)))
+        closed (fn [scheduled last-scheduled]
+                 (lines "* DONE Completed early"
+                        (str "  CLOSED: [2026-10-18 Sun 12:00]"
+                             (when scheduled (str " SCHEDULED: " scheduled)))
+                        "  :PROPERTIES:"
+                        "  :Effort: 2:00"
+                        (when last-scheduled (str "  :LAST_SCHEDULED: " last-scheduled))
+                        "  :END:"))
+        repeated (fn [last-scheduled]
+                   (lines "* TODO Repeated early"
+                          "  SCHEDULED: <2026-10-25 Sun +1w>"
+                          "  :PROPERTIES:"
+                          "  :Effort: 2:00"
+                          "  :LAST_REPEAT: [2026-10-18 Sun 12:00]"
+                          (when last-scheduled (str "  :LAST_SCHEDULED: " last-scheduled))
+                          "  :END:"))
+        agenda (fn [extra budget]
+                 (spit (str file) (str tasks extra))
+                 (oa/calculate-agenda
+                  {(str file) (oa/agenda-data-for-file (str file) today)}
+                  {:agenda-date-fn (constantly today)
+                   :frontlog-effort-specs (constantly [{:budget budget}])}
+                  now))
+        selected-tasks (fn [a]
+                         (->> (:frontlog-today a)
+                              (filter :todo)
+                              (mapv :header)))]
+    (try
+      (let [baseline (selected-tasks (agenda "" 1/2))]
+        (is (= ["Task 0"] baseline))
+        ;; LAST_SCHEDULED applies even when CLOSED has no SCHEDULED timestamp.
+        (is (= baseline (selected-tasks (agenda (closed nil "[2026-10-19 Mon]") 1/2))))
+        (is (= baseline (selected-tasks (agenda (repeated "[2026-10-19 Mon 09:00 +1w]") 1/2))))
+        ;; With no usable property, preserve the existing completion behavior.
+        (is (= 3 (count (selected-tasks (agenda (closed nil nil) 1/2)))))
+        (is (= 3 (count (selected-tasks (agenda (closed nil "unknown") 1/2)))))
+        (is (= 3 (count (selected-tasks (agenda (repeated nil) 1/2)))))
+        ;; Completed work scheduled today or earlier remains in the budget.
+        (doseq [date ["[2026-10-18 Sun]" "[2026-10-17 Sat]"]]
+          (is (= 3 (count (selected-tasks (agenda (closed nil date) 1/2)))))
+          (is (= 3 (count (selected-tasks (agenda (repeated date) 1/2))))))
+        ;; The existing SCHEDULED-based exclusion still works without the property.
+        (is (= baseline (selected-tasks (agenda (closed "<2026-10-19 Mon>" nil) 1/2))))
+        ;; A fixed budget also shouldn't be consumed by a future completion.
+        (is (= (selected-tasks (agenda "" (Duration/ofMinutes 60)))
+               (selected-tasks (agenda (closed nil "[2026-10-19 Mon]")
+                                       (Duration/ofMinutes 60))))))
+      (finally
+        (Files/delete file)))))
+
 (deftest agenda-frontlog-section-excluded-from-effort-queue
   (let [now (ZonedDateTime/of 2023 4 5 7 37 15 0 oa/CHICAGO)
         header-line (fn [title]

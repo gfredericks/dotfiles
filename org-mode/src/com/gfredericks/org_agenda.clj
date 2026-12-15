@@ -1128,6 +1128,12 @@
                        (sort-by (juxt scheduled-date
                                       :file
                                       :line-number)))
+        ;; A completion recorded today can belong to a future occurrence.
+        ;; LAST_SCHEDULED captures the effective date before completion (and
+        ;; before a repeating task's SCHEDULED timestamp is advanced).
+        past-log (remove #(some->> (last-scheduled-date %)
+                                   (compare/< today))
+                         past-log)
         frontlog (->> todos
                       (concat past-log)
                       (remove scheduled-in-the-future?)
