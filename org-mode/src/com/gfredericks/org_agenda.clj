@@ -358,8 +358,7 @@
                                                     (get properties "AGENDA_SECTION")
                                                     (contains? tags "backlog"))
                                               100)))
-                    :inactionable-before (some-> (get properties "INACTIONABLE_BEFORE")
-                                                 (LocalTime/parse))
+                    :min-time (some-> (get properties "MIN_TIME") (LocalTime/parse))
                     :props-with-ancestors props-with-ancestors
                     :properties         properties
                     :tags               tags
@@ -810,9 +809,9 @@
                                                   (->> todos
                                                        (map-indexed
                                                         (fn [idx todo]
-                                                          (if (and (:inactionable-before todo)
+                                                          (if (and (:min-time todo)
                                                                    (compare/< (.toLocalTime (:now agenda))
-                                                                              (:inactionable-before todo)))
+                                                                              (:min-time todo)))
                                                             [true idx (assoc todo :inactionable? true)]
                                                             [false idx todo])))
                                                        (sort)
