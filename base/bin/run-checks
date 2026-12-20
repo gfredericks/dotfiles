@@ -78,6 +78,62 @@ run_all_scripts(){
     log "Finished running all scripts in $DIR"
 }
 
+# Optional machine-specific settings live outside the dotfiles repository.
+report_problem(){
+    log "$1"
+    printf '%s\n' "$1" >| "$2"
+}
+
+report_to_controller(){
+    local config="$HOME/.checks/controller.conf"
+    local report_error="$HOME/tmp/.prompt-components/checks/controller-report"
+    if [[ ! -f "$config" ]]; then
+        rm -f -- "$report_error"
+        return 0
+    fi
+    # shellcheck source=/dev/null
+    source "$config"
+    local url="${CONTROLLER_CHECKS_URL:-}"
+    local token="${CONTROLLER_CHECKS_TOKEN:-}"
+    local id="${CONTROLLER_CHECKS_ID:-}"
+    if [[ ! "$url" =~ ^https:// || ! "$token" =~ ^[A-Za-z0-9_-]{32,}$ || ! "$id" =~ ^[A-Za-z0-9._:-]{1,120}$ ]]; then
+        report_problem "Invalid controller check configuration" "$report_error"
+        return 0
+    fi
+
+    local summary curl_errors file status
+    summary="$(mktemp 2>>"$LOGFILE")" || { report_problem "Could not create controller check summary" "$report_error"; return 0; }
+    curl_errors="$(mktemp 2>>"$LOGFILE")" || {
+        rm -f -- "$summary"
+        report_problem "Could not capture controller reporting errors" "$report_error"
+        return 0
+    }
+    local dir="$HOME/tmp/.prompt-components/checks"
+    if [[ -d "$dir" ]]; then
+        while IFS= read -r -d '' file; do
+            if [[ "$file" == "$report_error" ]]; then continue; fi
+            printf '%s:\n' "${file#"$dir"/}" >> "$summary"
+            head -c 3500 "$file" >> "$summary"
+            printf '\n' >> "$summary"
+            [[ $(wc -c < "$summary") -lt 3500 ]] || break
+        done < <(find "$dir" -type f -size +0c -print0)
+    fi
+    if [[ -s "$summary" ]]; then status=FAIL; else status=PASS; fi
+    # The header is supplied via a pipe rather than appearing in curl's argv.
+    if ! head -c 3500 "$summary" |
+         curl --config <(printf 'header = "Authorization: Bearer %s"\n' "$token") \
+              --silent --show-error --fail --max-time 10 \
+              --data-urlencode "id=$id" --data-urlencode "status=$status" \
+              --data-urlencode "details@-" "$url" >/dev/null 2>>"$curl_errors"; then
+        report_problem "Failed to report checks to controller" "$report_error"
+        cat "$curl_errors" >> "$report_error"
+    else
+        rm -f -- "$report_error"
+    fi
+    cat "$curl_errors" >> "$LOGFILE"
+    rm -f -- "$summary" "$curl_errors"
+}
+
 run_checks(){
     be-strict
     log "Starting"
@@ -100,6 +156,7 @@ run_checks(){
       fi
     fi
 
+    report_to_controller
     log "Finished"
 }
 
