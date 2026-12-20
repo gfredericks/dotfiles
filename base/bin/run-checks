@@ -78,7 +78,7 @@ run_all_scripts(){
     log "Finished running all scripts in $DIR"
 }
 
-# Optional machine-specific settings live outside the dotfiles repository.
+# Machine-specific settings live outside the dotfiles repository.
 report_problem(){
     log "$1"
     printf '%s\n' "$1" >| "$2"
@@ -88,7 +88,7 @@ report_to_controller(){
     local config="$HOME/.checks/controller.conf"
     local report_error="$HOME/tmp/.prompt-components/checks/controller-report"
     if [[ ! -f "$config" ]]; then
-        rm -f -- "$report_error"
+        report_problem "Missing controller check configuration: $config" "$report_error"
         return 0
     fi
     # shellcheck source=/dev/null
