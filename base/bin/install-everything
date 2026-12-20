@@ -312,8 +312,8 @@ do
   then
       BUILDDIR=$BUILDDIRBASE/rust
       rm -rf $BUILDDIR && mkdir -p $BUILDDIR && cd $BUILDDIR
-      VERSION=1.28.1
-      SHA256=a3339fb004c3d0bb9862ba0bce001861fe5cbde9c10d16591eb3f39ee6cd3e7f
+      VERSION=1.29.4
+      SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
       URL=https://static.rust-lang.org/rustup/archive/$VERSION/x86_64-unknown-linux-gnu/rustup-init
       wget "$URL"
       echo "$SHA256  ./rustup-init" | sha256sum -c
@@ -323,8 +323,8 @@ do
       # modifying the bashrc, which is not my favorite thing, but
       # maybe it will be fine
 
-      cargo install trunk
-      rustup target add wasm32-unknown-unknown
+      ~/.cargo/bin/cargo install trunk
+      ~/.cargo/bin/rustup target add wasm32-unknown-unknown
   fi
 
   ###
@@ -338,11 +338,12 @@ do
     REPODIR=$BUILDDIR/repo
     INSTALLDIR=$BUILDDIR/install
     mkdir $INSTALLDIR
-    git clone --depth=1 -b v0.25.0 --recursive https://github.com/sharkdp/bat.git $REPODIR
+    git clone --depth=1 -b v0.26.1 --recursive https://github.com/sharkdp/bat.git $REPODIR
     cd $REPODIR
-    [ "$(git rev-parse HEAD)" == "25f4f96ea3afb6fe44552f3b38ed8b1540ffa1b3" ]
-    cargo install --root $INSTALLDIR --locked bat
+    [ "$(git rev-parse HEAD)" == "979ba22628bc9d8171f2cffca2bd5c90c9fc0a9e" ]
+    cargo install --path . --root $INSTALLDIR --locked
     rm -rf $REPODIR
+    rm -f ~/bin/bat
     ln -s $INSTALLDIR/bin/bat ~/bin/bat
   fi
 
